@@ -1,5 +1,15 @@
 # Release Notes
 
+## Version v1.2.4 — December 6, 2026
+
+### New
+
+- You can now stream in HEVC (H.265) or AV1 on graphics cards that support them. Pick one from the Encoder list in Quality settings. YouTube accepts both, and they look sharper than H.264 at the same bitrate.
+
+### Fixes
+
+- Changing the encoder now actually changes what you stream with. Before, OBS kept using the encoder it started with until AxiStream was restarted, even though the setting showed your new choice. The same problem stopped the automatic switch to the software (x264) encoder from working when the hardware encoder failed to start.
+
 ## Version v1.2.3 — December 5, 2026
 
 ### Fixes
