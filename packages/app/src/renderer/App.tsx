@@ -7,6 +7,7 @@ import { SettingsScreen } from './components/SettingsScreen.js'
 import { ToastHost } from './components/ToastHost.js'
 import { ErrorBoundary } from './components/ErrorBoundary.js'
 import { WelcomeBanner } from './components/WelcomeBanner.js'
+import { CageNotice } from './components/CageNotice.js'
 import { WelcomeWizard } from './components/WelcomeWizard.js'
 import { toastStore } from './toasts.js'
 import type { AxiApi, UpdateStatus } from '../shared/state.js'
@@ -16,6 +17,7 @@ const axi = (globalThis as unknown as { axi: AxiApi }).axi
 export function App() {
   const [nav, setNav] = useState<'stream' | 'settings'>('stream')
   const [wizard, setWizard] = useState(false)
+  const [cageDismissed, setCageDismissed] = useState(false)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
   const state = useSyncExternalStore(store.subscribe, store.getState)
   const preview = useSyncExternalStore(store.subscribe, store.getPreview)
@@ -49,8 +51,13 @@ export function App() {
       <div className="app">
         <div className="dragbar" />
         <ToastHost />
-        {state.showWelcome && nav === 'stream'
-          ? <WelcomeBanner onSetUp={() => setWizard(true)} onDismiss={() => axi.dismissWelcome()} />
+        {nav === 'stream' && (state.showWelcome || (state.cageMissing && !cageDismissed))
+          ? <div className="top-notices">
+              {state.cageMissing && !cageDismissed ? <CageNotice onDismiss={() => setCageDismissed(true)} /> : null}
+              {state.showWelcome
+                ? <WelcomeBanner onSetUp={() => setWizard(true)} onDismiss={() => axi.dismissWelcome()} />
+                : null}
+            </div>
           : null}
         {wizard
           ? <WelcomeWizard state={state} axi={axi} onClose={closeWizard}

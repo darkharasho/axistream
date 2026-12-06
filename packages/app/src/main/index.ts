@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, openSync, readSyn
 import { homedir, release } from 'node:os'
 import { execFile } from 'node:child_process'
 
-import { OwnedObsSidecar, Provisioner, WindowsOwnedObsRuntime, LinuxOwnedObsRuntime, CaptureConfig, applyCaptureResolution, ensureCleanProfile, ensureAudioInputs, detectVendor, resolveEncoder, presetFor, applyEncoderSettings, type ResolvedEncoderId, type EncoderPreset, readGw2Identity, windowsMumbleDeps, stopVirtualCam as stopVirtualCamAndWait, startVirtualCam as startVirtualCamConfirmed, professionName, raceName, mapName, specName, teamColorName, type MumbleDeps, type OwnedObsRuntime, type LinuxObsRuntimeManifest, type WindowsObsRuntimeManifest } from '@axistream/capture'
+import { OwnedObsSidecar, Provisioner, WindowsOwnedObsRuntime, LinuxOwnedObsRuntime, cageOnPath, CaptureConfig, applyCaptureResolution, ensureCleanProfile, ensureAudioInputs, detectVendor, resolveEncoder, presetFor, applyEncoderSettings, type ResolvedEncoderId, type EncoderPreset, readGw2Identity, windowsMumbleDeps, stopVirtualCam as stopVirtualCamAndWait, startVirtualCam as startVirtualCamConfirmed, professionName, raceName, mapName, specName, teamColorName, type MumbleDeps, type OwnedObsRuntime, type LinuxObsRuntimeManifest, type WindowsObsRuntimeManifest } from '@axistream/capture'
 import { CaptureService } from './CaptureService.js'
 import { StreamController } from './StreamController.js'
 import { AudioController } from './AudioController.js'
@@ -296,13 +296,17 @@ if (primary) app.whenReady().then(async () => {
       installRoot: join(process.env.LOCALAPPDATA ?? userData, 'AxiStream', 'obs-runtime'),
     })
   }
+  const headlessObs = !process.env.AXISTREAM_OBS_VISIBLE
+  // Same check the cage launcher makes at launch, so the notice can't disagree
+  // with what actually happened.
+  setState({ cageMissing: process.platform === 'linux' && headlessObs && !cageOnPath() })
   const runtime: OwnedObsRuntime = process.platform === 'win32'
     ? windowsRuntime()
     : process.platform === 'linux'
       ? new LinuxOwnedObsRuntime({
           manifest: linuxManifest(),
           bundlePath: join(runtimeAssetRoot, 'linux', 'AxiStream-OBS-32.1.2-x86_64.flatpak'),
-          headless: !process.env.AXISTREAM_OBS_VISIBLE,
+          headless: headlessObs,
         })
       : {
           engineId: 'axistream-obs-unsupported', configIdentity: 'unavailable', configRoot: '',
