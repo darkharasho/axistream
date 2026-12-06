@@ -37,12 +37,11 @@ describe('encoderAvailability', () => {
     expect(encoderAvailability(of('nvenc_h264'), 'none', linux)).toBe('no-nvidia')
   })
 
-  it('HEVC and AV1 are blocked by the RTMP ingest even on the right GPU', () => {
-    expect(encoderAvailability(of('nvenc_hevc'), 'nvidia', linux)).toBe('enhanced-rtmp')
-    expect(encoderAvailability(of('nvenc_av1'), 'nvidia', linux)).toBe('enhanced-rtmp')
-  })
-
-  it('reports the missing GPU before the ingest limit — the more actionable reason', () => {
+  // OBS switches to enhanced RTMP on its own for HEVC/AV1, and YouTube's
+  // RTMPS ingest accepts it — so the right GPU is the only requirement.
+  it('HEVC and AV1 are selectable on the right GPU', () => {
+    expect(encoderAvailability(of('nvenc_hevc'), 'nvidia', linux)).toBe('ok')
+    expect(encoderAvailability(of('nvenc_av1'), 'nvidia', linux)).toBe('ok')
     expect(encoderAvailability(of('nvenc_av1'), 'amd-intel', linux)).toBe('no-nvidia')
   })
 
@@ -50,7 +49,7 @@ describe('encoderAvailability', () => {
     expect(encoderAvailability(of('amd_h264'), 'amd-intel', linux)).toBe('amf-windows-only')
     expect(encoderAvailability(of('amd_h264'), 'amd-intel', win)).toBe('ok')
     expect(encoderAvailability(of('amd_h264'), 'nvidia', win)).toBe('no-amd')
-    expect(encoderAvailability(of('amd_hevc'), 'amd-intel', win)).toBe('enhanced-rtmp')
+    expect(encoderAvailability(of('amd_hevc'), 'amd-intel', win)).toBe('ok')
   })
 
   // On Linux the AMD rows are impossible regardless of GPU, so the platform

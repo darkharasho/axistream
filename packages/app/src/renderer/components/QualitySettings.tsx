@@ -11,7 +11,6 @@ import { Select, type SelectOption } from './Select.js'
 /** Short enough to sit inside an <option>; the full sentence goes under the
  *  select when the current selection is the unavailable one. */
 const REASON_SHORT: Record<DisabledReason, string> = {
-  'enhanced-rtmp': 'needs enhanced RTMP',
   'no-nvidia': 'no NVIDIA GPU detected',
   'no-amd': 'no AMD GPU detected',
   'amf-windows-only': 'Windows only',
@@ -19,7 +18,6 @@ const REASON_SHORT: Record<DisabledReason, string> = {
 }
 
 const REASON_LONG: Record<DisabledReason, string> = {
-  'enhanced-rtmp': 'This codec needs enhanced RTMP, which the current YouTube ingest does not support yet. AxiStream will use your next best encoder.',
   'no-nvidia': 'No NVIDIA GPU detected on this machine.',
   'no-amd': 'No AMD GPU detected on this machine.',
   'amf-windows-only': 'AMD hardware encoding is only available on Windows.',

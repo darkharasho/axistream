@@ -70,10 +70,11 @@ describe('resolveEncoder', () => {
     expect(resolveEncoder('x264', 'nvidia', linux)).toBe('x264')
   })
 
-  // A persisted id can outlive the GPU it was set on, or the ingest that
-  // could carry it. Resolving rather than failing keeps go-live working.
+  // A persisted id can outlive the GPU it was set on. Resolving rather than
+  // failing keeps go-live working.
   it('falls back when the stored selection is no longer available', () => {
-    expect(resolveEncoder('nvenc_av1', 'nvidia', linux)).toBe('nvenc_h264')
+    expect(resolveEncoder('nvenc_av1', 'nvidia', linux)).toBe('nvenc_av1')
+    expect(resolveEncoder('nvenc_av1', 'amd-intel', linux)).toBe('x264')
     expect(resolveEncoder('nvenc_h264', 'amd-intel', linux)).toBe('x264')
     expect(resolveEncoder('vaapi_h264', 'amd-intel', linux)).toBe('x264')
   })

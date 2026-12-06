@@ -198,21 +198,20 @@ describe('QualitySettings', () => {
     expect(axi.setQuality).toHaveBeenCalledWith({ encoder: 'nvenc_h264' })
   })
 
-  it('disables AV1 and HEVC with the ingest reason', async () => {
+  it('offers AV1 and HEVC on NVIDIA', async () => {
     render(<QualitySettings state={mk({ gpuVendor: 'nvidia' })} axi={axi as never} />)
 
     await userEvent.click(screen.getByLabelText('Encoder'))
+    await userEvent.click(screen.getByRole('option', { name: 'Hardware (NVENC, AV1)' }))
 
-    const av1 = screen.getByRole('option', { name: /Hardware \(NVENC, AV1\)/ })
-    expect(av1).toHaveAttribute('aria-disabled', 'true')
-    expect(av1.textContent).toMatch(/enhanced RTMP/)
+    expect(axi.setQuality).toHaveBeenCalledWith({ encoder: 'nvenc_av1' })
   })
 
   it('ignores a click on a disabled row instead of selecting it', async () => {
     render(<QualitySettings state={mk({ gpuVendor: 'nvidia' })} axi={axi as never} />)
 
     await userEvent.click(screen.getByLabelText('Encoder'))
-    await userEvent.click(screen.getByRole('option', { name: /Hardware \(NVENC, AV1\)/ }))
+    await userEvent.click(screen.getByRole('option', { name: /Hardware \(AMD, H\.264\)/ }))
 
     expect(axi.setQuality).not.toHaveBeenCalled()
     // ...and the list stays open, so the click reads as "not that one" rather
