@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ensureCleanProfile } from '../src/obs-profile.js'
+import { ensureCleanProfile, reloadProfile } from '../src/obs-profile.js'
 
 function client(list: { profiles: string[]; currentProfileName: string }) {
   const calls: Array<{ req: string; params?: object }> = []
@@ -56,5 +56,53 @@ describe('ensureCleanProfile', () => {
     const name = await ensureCleanProfile({ call: c.call, profileName: 'Custom' })
     expect(name).toBe('Custom')
     expect(c.calls[1].params).toEqual({ profileName: 'Custom' })
+  })
+})
+
+describe('reloadProfile', () => {
+  // Tracks the current profile the way OBS does: CreateProfile switches too.
+  function profileObs(profiles: string[], current = 'AxiStream', fail: string[] = []) {
+    const calls: Array<{ req: string; params?: any }> = []
+    const call = vi.fn(async (req: string, params?: any) => {
+      calls.push({ req, params })
+      if (fail.includes(req)) throw new Error('refused')
+      if (req === 'GetProfileList') return { profiles: [...profiles], currentProfileName: current } as never
+      if (req === 'CreateProfile') { profiles.push(params.profileName); current = params.profileName }
+      if (req === 'SetCurrentProfile') current = params.profileName
+      return {} as never
+    })
+    return { call, calls, current: () => current }
+  }
+
+  it('creates the scratch profile on first use and switches back', async () => {
+    const o = profileObs(['AxiStream'])
+    expect(await reloadProfile({ call: o.call })).toBe(true)
+    expect(o.calls.map((c) => [c.req, c.params?.profileName])).toEqual([
+      ['GetProfileList', undefined],
+      ['CreateProfile', 'AxiStream (reload)'],
+      ['SetCurrentProfile', 'AxiStream'],
+      ['GetProfileList', undefined],
+    ])
+    expect(o.current()).toBe('AxiStream')
+  })
+
+  it('reuses an existing scratch profile', async () => {
+    const o = profileObs(['AxiStream', 'AxiStream (reload)'])
+    expect(await reloadProfile({ call: o.call })).toBe(true)
+    expect(o.calls.map((c) => c.req)).not.toContain('CreateProfile')
+    expect(o.calls[1]).toEqual({ req: 'SetCurrentProfile', params: { profileName: 'AxiStream (reload)' } })
+  })
+
+  it('reports failure but still lands on the named profile when the switch away fails', async () => {
+    const o = profileObs(['AxiStream'], 'AxiStream', ['CreateProfile'])
+    // OBS never left, so no reset happened: false lets the caller retry later.
+    expect(await reloadProfile({ call: o.call, tries: 1, delayMs: 0 })).toBe(false)
+    expect(o.current()).toBe('AxiStream')
+    expect(o.calls.some((c) => c.req === 'SetCurrentProfile' && c.params.profileName === 'AxiStream')).toBe(true)
+  })
+
+  it('returns false and never throws when the switch back fails', async () => {
+    const o = profileObs(['AxiStream'], 'AxiStream', ['SetCurrentProfile'])
+    expect(await reloadProfile({ call: o.call, tries: 1, delayMs: 0 })).toBe(false)
   })
 })

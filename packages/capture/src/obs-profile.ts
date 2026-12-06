@@ -38,3 +38,39 @@ export async function ensureCleanProfile(deps: ProfileDeps): Promise<string | nu
     return null
   }
 }
+
+/** Make OBS rebuild its outputs by switching to a scratch profile and back.
+ *
+ *  OBS's Simple output mode builds its stream encoder only when outputs are
+ *  reset — at startup, on the Settings dialog's Apply, or on a profile switch.
+ *  `SetProfileParameter` writes the value but triggers none of those, so a
+ *  changed `SimpleOutput.StreamEncoder` was silently ignored until the next
+ *  OBS restart (confirmed 2026-12-06: HEVC selected, `codec: H264` streamed).
+ *  A profile switch is the only reset obs-websocket can trigger.
+ *
+ *  OBS refuses a profile switch while any output is active, so the caller must
+ *  stop the virtual cam first. The scratch profile is created on first use; it
+ *  is never the profile go-live runs on. Returns true once OBS has left and is
+ *  back on the named profile. Never throws, and always tries to land back on
+ *  the named profile, even when the switch away failed. */
+export async function reloadProfile(deps: ProfileDeps): Promise<boolean> {
+  const name = deps.profileName ?? PROFILE
+  const scratch = `${name} (reload)`
+  const ready = <T>(fn: () => Promise<T>) => callReady(fn, { tries: deps.tries, delayMs: deps.delayMs })
+  let left = false
+  try {
+    const { profiles } = await ready(() => deps.call<{ profiles: string[] }>('GetProfileList'))
+    // CreateProfile switches to the new profile as well.
+    if (profiles.includes(scratch)) await ready(() => deps.call('SetCurrentProfile', { profileName: scratch }))
+    else await ready(() => deps.call('CreateProfile', { profileName: scratch }))
+    left = true
+  } catch { /* fall through: still make sure we end on the named profile */ }
+  try {
+    await ready(() => deps.call('SetCurrentProfile', { profileName: name }))
+    const { currentProfileName } = await ready(() => deps.call<{ currentProfileName: string }>('GetProfileList'))
+    // Back on the right profile is not enough: if OBS never left, nothing reset.
+    return left && currentProfileName === name
+  } catch {
+    return false
+  }
+}

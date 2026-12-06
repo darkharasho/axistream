@@ -14,7 +14,6 @@ export type ResolvedEncoderId = Exclude<EncoderId, 'auto'>
 export type Vendor = 'nvidia' | 'amd-intel' | 'none'
 
 export type DisabledReason =
-  | 'enhanced-rtmp'
   | 'no-nvidia'
   | 'no-amd'
   | 'amf-windows-only'
@@ -28,22 +27,19 @@ export interface EncoderEntry {
   streamEncoder: string | null
   /** 'none' = runs anywhere. */
   vendor: Vendor
-  /** HEVC and AV1 cannot go out over plain RTMP; YouTube ingests them only
-   *  over enhanced-RTMP/RTMPS or HLS, and the go-live path builds plain RTMP. */
-  needsEnhancedRtmp: boolean
 }
 
 export const ENCODER_ENTRIES: readonly EncoderEntry[] = [
-  { id: 'x264', label: 'Software (x264)', streamEncoder: 'x264', vendor: 'none', needsEnhancedRtmp: false },
-  { id: 'nvenc_h264', label: 'Hardware (NVENC, H.264)', streamEncoder: 'nvenc', vendor: 'nvidia', needsEnhancedRtmp: false },
-  { id: 'nvenc_hevc', label: 'Hardware (NVENC, HEVC)', streamEncoder: 'nvenc_hevc', vendor: 'nvidia', needsEnhancedRtmp: true },
-  { id: 'nvenc_av1', label: 'Hardware (NVENC, AV1)', streamEncoder: 'nvenc_av1', vendor: 'nvidia', needsEnhancedRtmp: true },
-  { id: 'amd_h264', label: 'Hardware (AMD, H.264)', streamEncoder: 'amd', vendor: 'amd-intel', needsEnhancedRtmp: false },
-  { id: 'amd_hevc', label: 'Hardware (AMD, HEVC)', streamEncoder: 'amd_hevc', vendor: 'amd-intel', needsEnhancedRtmp: true },
+  { id: 'x264', label: 'Software (x264)', streamEncoder: 'x264', vendor: 'none' },
+  { id: 'nvenc_h264', label: 'Hardware (NVENC, H.264)', streamEncoder: 'nvenc', vendor: 'nvidia' },
+  { id: 'nvenc_hevc', label: 'Hardware (NVENC, HEVC)', streamEncoder: 'nvenc_hevc', vendor: 'nvidia' },
+  { id: 'nvenc_av1', label: 'Hardware (NVENC, AV1)', streamEncoder: 'nvenc_av1', vendor: 'nvidia' },
+  { id: 'amd_h264', label: 'Hardware (AMD, H.264)', streamEncoder: 'amd', vendor: 'amd-intel' },
+  { id: 'amd_hevc', label: 'Hardware (AMD, HEVC)', streamEncoder: 'amd_hevc', vendor: 'amd-intel' },
   // No streamEncoder: OBS's Simple output mode has no VAAPI mapping. Present
   // as a permanently-disabled row so Linux AMD/Intel users can see why their
   // hardware is idle instead of guessing. See the spec's follow-up list.
-  { id: 'vaapi_h264', label: 'Hardware (VAAPI, H.264)', streamEncoder: null, vendor: 'amd-intel', needsEnhancedRtmp: false },
+  { id: 'vaapi_h264', label: 'Hardware (VAAPI, H.264)', streamEncoder: null, vendor: 'amd-intel' },
 ]
 
 export function encoderEntry(id: ResolvedEncoderId): EncoderEntry {
@@ -66,6 +62,5 @@ export function encoderAvailability(
   if (entry.vendor !== 'none' && entry.vendor !== vendor) {
     return entry.vendor === 'nvidia' ? 'no-nvidia' : 'no-amd'
   }
-  if (entry.needsEnhancedRtmp) return 'enhanced-rtmp'
   return 'ok'
 }
