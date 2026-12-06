@@ -662,13 +662,20 @@ if (primary) app.whenReady().then(async () => {
   // Fire-and-forget by design — nothing here may delay boot or go-live — but
   // the retry inside startVirtualCamConfirmed is what makes it survive a start
   // that lands while OBS is still releasing the previous run.
+  // The in-flight start, so a bracket can let it finish before stopping the
+  // cam. startVirtualCamConfirmed retries StartVirtualCam for ~2s; a bracket
+  // that stops the cam mid-retry gets the cam started again underneath it,
+  // which is how setQuality's encoder reset ran with the cam live (2026-12-06:
+  // the profile switch went through but OBS skipped the output reset, and the
+  // stream stayed H.264). Never rejects.
+  let camStarting: Promise<unknown> = Promise.resolve()
   const startVirtualCam = (why = 'start') => {
     virtualCamActive = true
     try {
-      void startVirtualCamConfirmed(camDeps).then((ok) => {
+      camStarting = startVirtualCamConfirmed(camDeps).then((ok) => {
         if (ok) console.log(`virtualcam: active after ${why}`)
         else console.warn(`virtualcam: NOT active after ${why} (preview will show the OBS placeholder)`)
-      })
+      }).catch(() => {})
     } catch { console.warn(`virtualcam: sidecar not ready for StartVirtualCam (${why})`) }
     push(CH.evtCaptureChanged, null)
   }
@@ -710,6 +717,7 @@ if (primary) app.whenReady().then(async () => {
   const applyResolutionLive = async (why = 'applyResolutionLive'): Promise<CaptureMeta> => {
     if (!virtualCamActive) { console.log(`virtualcam: ${why} ran with the cam already stopped; no bracket`); return applyResolution() }
     console.log(`virtualcam: ${why} bracket - stopping cam for SetVideoSettings`)
+    await camStarting
     // Wait for the output to actually release. StopVirtualCam is acknowledged
     // long before OBS finishes tearing down, and obs_reset_video is refused
     // while any output is still active — so without this the SetVideoSettings
@@ -735,6 +743,7 @@ if (primary) app.whenReady().then(async () => {
     const camWasActive = virtualCamActive
     if (camWasActive) {
       console.log('virtualcam: encoder reset bracket - stopping cam for profile reload')
+      await camStarting
       if (!(await stopVirtualCamAndWait(camDeps))) console.warn('virtualcam: cam did not release in time; profile reload may be refused')
       virtualCamActive = false
     }
