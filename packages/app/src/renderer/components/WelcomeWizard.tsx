@@ -13,7 +13,13 @@ export function WelcomeWizard({ state, axi, onClose, onGoLive }: { state: AppSta
 
   const [devices, setDevices] = useState<AudioDevice[]>([])
   const [test, setTest] = useState<{ st: 'idle' | 'recording' | 'ready' | 'error'; url?: string; error?: string }>({ st: 'idle' })
-  useEffect(() => { void axi.getAudioDevices().then(setDevices).catch(() => setDevices([])) }, [])
+  // Fetched when the mic step opens, not at mount: on a first launch the wizard
+  // opens before capture is provisioned, OBS has no mic input yet, and the
+  // list comes back empty — which a mount-time fetch would keep for good.
+  useEffect(() => {
+    if (step !== 2) return
+    void axi.getAudioDevices().then(setDevices).catch(() => setDevices([]))
+  }, [step])
 
   const capture = state.capture
   const connected = state.youtube.connected

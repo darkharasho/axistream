@@ -18,10 +18,6 @@ const mk = (over: Partial<AppState> = {}): AppState => ({ ...INITIAL_STATE, phas
 
 const open = async (over: Partial<AppState> = {}, onClose = vi.fn(), onGoLive = vi.fn()) => {
   render(<WelcomeWizard state={mk(over)} axi={axi as never} onClose={onClose} onGoLive={onGoLive} />)
-  // Flush the mounting getAudioDevices() fetch before handing control back —
-  // otherwise its state update can land after a test's assertions already
-  // ran, tripping React's act() warning on stderr.
-  await waitFor(() => expect(axi.getAudioDevices).toHaveBeenCalled())
   return onClose
 }
 
@@ -122,6 +118,21 @@ describe('WelcomeWizard', () => {
 
     expect(screen.getByText(/Connected as Axi/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /connect youtube/i })).toBeNull()
+  })
+
+  // First launch: the wizard opens before capture is provisioned, when OBS has
+  // no mic input yet and listing devices comes back empty. The list has to be
+  // fetched when the mic step opens, not once at mount.
+  it('loads microphones when the mic step opens, not at mount', async () => {
+    await open()
+    expect(axi.getAudioDevices).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: /next/i }))
+    await userEvent.click(screen.getByRole('button', { name: /next/i }))
+
+    await waitFor(() => expect(axi.getAudioDevices).toHaveBeenCalledOnce())
+    await userEvent.click(screen.getByLabelText('Microphone'))
+    expect(await screen.findByRole('option', { name: 'Blue Yeti' })).toBeInTheDocument()
   })
 
   it('records a mic test on the third step', async () => {
