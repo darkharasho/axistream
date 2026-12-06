@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, openSync, readSyn
 import { homedir, release } from 'node:os'
 import { execFile } from 'node:child_process'
 
-import { OwnedObsSidecar, Provisioner, WindowsOwnedObsRuntime, LinuxOwnedObsRuntime, cageOnPath, CaptureConfig, applyCaptureResolution, ensureCleanProfile, ensureAudioInputs, detectVendor, resolveEncoder, presetFor, applyEncoderSettings, type ResolvedEncoderId, type EncoderPreset, readGw2Identity, windowsMumbleDeps, stopVirtualCam as stopVirtualCamAndWait, startVirtualCam as startVirtualCamConfirmed, professionName, raceName, mapName, specName, teamColorName, type MumbleDeps, type OwnedObsRuntime, type LinuxObsRuntimeManifest, type WindowsObsRuntimeManifest } from '@axistream/capture'
+import { OwnedObsSidecar, Provisioner, WindowsOwnedObsRuntime, LinuxOwnedObsRuntime, cageOnPath, CaptureConfig, applyCaptureResolution, ensureCleanProfile, ensureAudioInputs, detectVendor, resolveEncoder, presetFor, applyEncoderSettings, reloadProfile, type ResolvedEncoderId, type EncoderPreset, readGw2Identity, windowsMumbleDeps, stopVirtualCam as stopVirtualCamAndWait, startVirtualCam as startVirtualCamConfirmed, professionName, raceName, mapName, specName, teamColorName, type MumbleDeps, type OwnedObsRuntime, type LinuxObsRuntimeManifest, type WindowsObsRuntimeManifest } from '@axistream/capture'
 import { CaptureService } from './CaptureService.js'
 import { StreamController } from './StreamController.js'
 import { AudioController } from './AudioController.js'
@@ -561,10 +561,18 @@ if (primary) app.whenReady().then(async () => {
     resolveEncoder(settings.load().encoder, vendor, process.platform)
   let encoderKind: ResolvedEncoderId = detectKind()
   let currentPreset: EncoderPreset | null = null
+  // True after an output reset failed: the profile then names an encoder OBS
+  // never built, so the next apply must reset even though the value matches.
+  let outputsStale = false
   const applyEncoderPreset = async (outputHeight: number, fps: number, opts?: { tries?: number }): Promise<boolean> => {
     currentPreset = presetFor(encoderKind, outputHeight, fps, qualityOf(settings.load()).overrides)
     setState({ encoder: currentPreset.label, videoBitrateKbps: currentPreset.videoBitrateKbps })
-    return applyEncoderSettings({ call: (r, p) => sidecar.client().call(r as never, p as never), tries: opts?.tries }, currentPreset)
+    return applyEncoderSettings({
+      call: (r, p) => sidecar.client().call(r as never, p as never),
+      tries: opts?.tries,
+      resetOutputs: () => resetOutputs(opts?.tries),
+      forceReset: outputsStale,
+    }, currentPreset)
   }
 
   let pendingOAuthBump = false
@@ -714,6 +722,30 @@ if (primary) app.whenReady().then(async () => {
       return await applyResolution()
     } finally {
       startVirtualCam(`${why} bracket restart`)
+    }
+  }
+
+  // OBS only builds the Simple-mode stream encoder on an output reset, and a
+  // profile switch is the only reset obs-websocket can trigger. OBS refuses the
+  // switch while any output runs, so the virtual cam (the in-app preview) is
+  // bracketed the same way applyResolutionLive brackets SetVideoSettings. The
+  // stream itself is never running here: setQuality defers while streaming,
+  // and onStartFailure runs after StartStream failed.
+  const resetOutputs = async (tries?: number): Promise<boolean> => {
+    const camWasActive = virtualCamActive
+    if (camWasActive) {
+      console.log('virtualcam: encoder reset bracket - stopping cam for profile reload')
+      if (!(await stopVirtualCamAndWait(camDeps))) console.warn('virtualcam: cam did not release in time; profile reload may be refused')
+      virtualCamActive = false
+    }
+    try {
+      const ok = await reloadProfile({ call: (r, p) => sidecar.client().call(r as never, p as never), tries })
+      outputsStale = !ok
+      if (ok) console.log('encoder: OBS outputs reset; new stream encoder loaded')
+      else console.warn('encoder: OBS output reset failed; the previous encoder stays loaded until OBS restarts')
+      return ok
+    } finally {
+      if (camWasActive) startVirtualCam('encoder reset bracket restart')
     }
   }
 
