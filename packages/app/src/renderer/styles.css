@@ -231,8 +231,13 @@ p.axi-ink-dim { margin: 0 0 12px; }
    window controls (z-index 10), above the hero's own chrome. The box itself
    (fill, border, radius, shadow, padding) is .axi-notice's; this is only the
    floating position the language has no opinion on. */
-.welcome-banner {
+/* Top-centre notice slot: the welcome banner and the missing-cage notice can
+   both be up on a first Linux launch, so they stack rather than overlap. */
+.top-notices {
   position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 6;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.welcome-banner, .cage-notice {
   align-items: center; width: auto; font-size: 12px; white-space: nowrap;
 }
 /* The mask toolbar takes the same centered slot at the same z-index, and the
@@ -240,7 +245,7 @@ p.axi-ink-dim { margin: 0 0 12px; }
    anyway — so the banner stands down while the editor is mounted. Keyed off the
    editor's presence in the DOM rather than plumbed through props: the flag lives
    inside StreamScreen and the banner renders a level above it. */
-.app:has(.mask-editor) .welcome-banner { display: none; }
+.app:has(.mask-editor) .top-notices { display: none; }
 .welcome-x {
   display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   background: transparent; border: 0; color: var(--axi-text-dim); cursor: pointer;

@@ -197,6 +197,9 @@ export interface AppState {
    *  shape. Deliberately NOT conditioned on capture being set up — someone who
    *  bounced off the capture picker still needs the path back. */
   showWelcome: boolean
+  /** Linux only: OBS should run hidden inside `cage`, but cage is not on PATH,
+   *  so the launcher fell back to a visible OBS window. */
+  cageMissing: boolean
 }
 export const INITIAL_STATE: AppState = {
   phase: 'SETTING_UP', capture: null, captureTargets: [], stats: null, liveUnconfirmed: false, error: null,
@@ -220,6 +223,7 @@ export const INITIAL_STATE: AppState = {
   summary: null,
   hotkeys: DEFAULT_HOTKEY_STATE,
   showWelcome: false,
+  cageMissing: false,
 }
 
 export interface AudioLevels { desktop: number; mic: number; game: number }

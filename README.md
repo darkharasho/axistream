@@ -6,6 +6,10 @@ AxiStream is an opinionated Windows and Linux desktop app that gets a Guild Wars
 
 Shipped: isolated managed OBS runtimes on Windows and Linux, capture provisioning (including Wayland portal flow and Windows monitor selection), YouTube OAuth go-live + title templates, baseline audio with device pickers, privacy masks, a webcam source with corner placement, sizing, and optional mirroring, an encoder picker (vendor + codec) with hardware detection and software fallback — AV1 and HEVC rows are listed but disabled since plain RTMP can't carry them yet, and VAAPI isn't used on Linux because OBS's Simple output mode has no VAAPI mapping — single-instance lock, auto-update, and Linux/Windows packaging. AxiStream never discovers, launches, configures, or stops a user's personal OBS installation.
 
+## Linux requirements
+
+Install [`cage`](https://github.com/cage-kiosk/cage) (`sudo pacman -S cage`, `sudo apt install cage`, `sudo dnf install cage`). AxiStream runs its OBS inside a headless cage compositor so no OBS window appears; without it, OBS runs as a visible window and the app shows a notice.
+
 ## Development
 
 ```bash

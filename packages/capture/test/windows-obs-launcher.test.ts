@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   WindowsObsLauncher,
   enableOwnedObsWebsocketServer,
+  markOwnedObsFirstRunDone,
   type WindowsProcessContainer,
 } from '../src/windows-obs-launcher.js'
 
@@ -33,6 +34,60 @@ describe('enableOwnedObsWebsocketServer', () => {
   })
 })
 
+function iniDeps(initial: string | null) {
+  const writes: Array<{ path: string; content: string }> = []
+  return {
+    writes,
+    deps: {
+      mkdir: vi.fn(),
+      read: vi.fn(() => initial),
+      write: vi.fn((path: string, content: string) => writes.push({ path, content })),
+    },
+  }
+}
+
+describe('markOwnedObsFirstRunDone', () => {
+  const root = '/home/u/.var/app/link.axi.AxiStream.OBS/config'
+  const join = (...p: string[]) => p.join('/')
+
+  it('creates user.ini with FirstRun=true when OBS has never run', () => {
+    const { writes, deps } = iniDeps(null)
+    markOwnedObsFirstRunDone(root, deps, join)
+    expect(deps.mkdir).toHaveBeenCalledWith(`${root}/obs-studio`)
+    expect(writes).toEqual([{ path: `${root}/obs-studio/user.ini`, content: '[General]\nFirstRun=true\n' }])
+  })
+
+  it('adds FirstRun to an existing [General] section without touching other keys', () => {
+    const { writes, deps } = iniDeps('[General]\nPre31Migrated=true\n\n[BasicWindow]\ngeometry=abc\n')
+    markOwnedObsFirstRunDone(root, deps, join)
+    expect(writes[0].content).toBe('[General]\nFirstRun=true\nPre31Migrated=true\n\n[BasicWindow]\ngeometry=abc\n')
+  })
+
+  it('flips FirstRun=false to true', () => {
+    const { writes, deps } = iniDeps('[General]\nFirstRun=false\n')
+    markOwnedObsFirstRunDone(root, deps, join)
+    expect(writes[0].content).toBe('[General]\nFirstRun=true\n')
+  })
+
+  it('prepends a [General] section when the file has none', () => {
+    const { writes, deps } = iniDeps('[BasicWindow]\ngeometry=abc\n')
+    markOwnedObsFirstRunDone(root, deps, join)
+    expect(writes[0].content).toBe('[General]\nFirstRun=true\n\n[BasicWindow]\ngeometry=abc\n')
+  })
+
+  it('does not rewrite the file when FirstRun is already true', () => {
+    const { writes, deps } = iniDeps('[General]\nFirstRun=true\n')
+    markOwnedObsFirstRunDone(root, deps, join)
+    expect(writes).toEqual([])
+  })
+
+  it('ignores a FirstRun key that lives in another section', () => {
+    const { writes, deps } = iniDeps('[General]\nX=1\n[Other]\nFirstRun=true\n')
+    markOwnedObsFirstRunDone(root, deps, join)
+    expect(writes[0].content).toBe('[General]\nFirstRun=true\nX=1\n[Other]\nFirstRun=true\n')
+  })
+})
+
 describe('WindowsObsLauncher', () => {
   it('launches the explicit private executable with portable OBS 32 flags', () => {
     const proc = child()
@@ -43,7 +98,7 @@ describe('WindowsObsLauncher', () => {
       configRoot: 'C:\\AxiStream\\obs-runtime\\32.1.2\\config',
       spawn,
       createContainer: () => container,
-      configureWebsocket: vi.fn(),
+      configureOwnedObs: vi.fn(),
     })
 
     launcher.launch(['--collection', 'AxiStream'])
@@ -71,7 +126,7 @@ describe('WindowsObsLauncher', () => {
       configRoot: 'C:\\AxiStream\\owned\\config',
       spawn: vi.fn(() => proc as never),
       createContainer: () => container,
-      configureWebsocket: vi.fn(),
+      configureOwnedObs: vi.fn(),
     })
 
     expect(() => launcher.launch([])).toThrow('Could not contain AxiStream OBS')
@@ -88,7 +143,7 @@ describe('WindowsObsLauncher', () => {
       configRoot: 'C:\\AxiStream\\owned\\config',
       spawn,
       createContainer: () => container,
-      configureWebsocket: vi.fn(),
+      configureOwnedObs: vi.fn(),
     })
     launcher.launch([])
 

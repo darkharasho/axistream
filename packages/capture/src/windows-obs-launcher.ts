@@ -34,6 +34,53 @@ export function enableOwnedObsWebsocketServer(
   deps.write(file, JSON.stringify(config, null, 2))
 }
 
+// OBS shows its Auto-Configuration Wizard on first run unless user.ini has
+// [General] FirstRun=true. AxiStream owns this OBS and its settings, and when
+// OBS ends up visible (no cage on Linux) the wizard invites the user to
+// change settings AxiStream manages — so mark first run as already done.
+export function markOwnedObsFirstRunDone(
+  configRoot: string,
+  deps: WebsocketConfigDeps = realConfigDeps,
+  joinPath: (...paths: string[]) => string = win32.join,
+): void {
+  const dir = joinPath(configRoot, 'obs-studio')
+  const file = joinPath(dir, 'user.ini')
+  deps.mkdir(dir)
+  const existing = deps.read(file)
+  if (!existing) {
+    deps.write(file, '[General]\nFirstRun=true\n')
+    return
+  }
+  const lines = existing.split('\n')
+  const general = lines.findIndex((l) => l.trim() === '[General]')
+  if (general === -1) {
+    deps.write(file, `[General]\nFirstRun=true\n\n${existing}`)
+    return
+  }
+  let end = lines.findIndex((l, i) => i > general && /^\s*\[.*\]\s*$/.test(l))
+  if (end === -1) end = lines.length
+  for (let i = general + 1; i < end; i++) {
+    const match = /^\s*FirstRun\s*=\s*(.*?)\s*$/.exec(lines[i])
+    if (!match) continue
+    if (match[1] === 'true') return
+    lines[i] = 'FirstRun=true'
+    deps.write(file, lines.join('\n'))
+    return
+  }
+  lines.splice(general + 1, 0, 'FirstRun=true')
+  deps.write(file, lines.join('\n'))
+}
+
+// Everything AxiStream writes into its owned OBS config before launch.
+export function prepareOwnedObsConfig(
+  configRoot: string,
+  deps: WebsocketConfigDeps = realConfigDeps,
+  joinPath: (...paths: string[]) => string = win32.join,
+): void {
+  enableOwnedObsWebsocketServer(configRoot, deps, joinPath)
+  markOwnedObsFirstRunDone(configRoot, deps, joinPath)
+}
+
 export interface WindowsProcessContainer {
   assign(pid: number): void
   close(): void
@@ -129,7 +176,7 @@ export interface WindowsObsLauncherOptions {
   configRoot: string
   spawn?: typeof nodeSpawn
   createContainer?: () => WindowsProcessContainer
-  configureWebsocket?: (configRoot: string) => void
+  configureOwnedObs?: (configRoot: string) => void
 }
 
 export class WindowsObsLauncher implements ObsLauncher {
@@ -137,17 +184,17 @@ export class WindowsObsLauncher implements ObsLauncher {
   private container?: WindowsProcessContainer
   private readonly spawn: typeof nodeSpawn
   private readonly createContainer: () => WindowsProcessContainer
-  private readonly configureWebsocket: (configRoot: string) => void
+  private readonly configureOwnedObs: (configRoot: string) => void
 
   constructor(private readonly options: WindowsObsLauncherOptions) {
     this.spawn = options.spawn ?? nodeSpawn
     this.createContainer = options.createContainer ?? (() => new JobObjectContainer(createWindowsJobApi()))
-    this.configureWebsocket = options.configureWebsocket ?? enableOwnedObsWebsocketServer
+    this.configureOwnedObs = options.configureOwnedObs ?? prepareOwnedObsConfig
   }
 
   launch(args: string[]): ObsLaunchHandle {
     if (this.child) throw new Error('AxiStream OBS is already running')
-    this.configureWebsocket(this.options.configRoot)
+    this.configureOwnedObs(this.options.configRoot)
     const container = this.createContainer()
     const launchArgs = [
       '--portable', '--disable-updater', '--disable-missing-files-check', '--multi',
