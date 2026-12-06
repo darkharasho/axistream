@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { FlatpakObsLauncher, OWNED_OBS_APP_ID, type ObsLauncher } from './obs-launcher.js'
 import { HeadlessCageObsLauncher } from './headless-cage-launcher.js'
 import type { OwnedObsLaunchSpec, OwnedObsRuntime } from './owned-obs-runtime.js'
-import { enableOwnedObsWebsocketServer } from './windows-obs-launcher.js'
+import { prepareOwnedObsConfig } from './windows-obs-launcher.js'
 
 export interface LinuxObsRuntimeManifest {
   engineId: string
@@ -26,7 +26,7 @@ export interface LinuxOwnedObsRuntimeOptions {
   headless?: boolean
   exec?: FlatpakExec
   makeLauncher?: (appId: string) => ObsLauncher
-  configureWebsocket?: (configRoot: string) => void
+  configureOwnedObs?: (configRoot: string) => void
 }
 
 interface InstalledIdentity {
@@ -59,7 +59,7 @@ export class LinuxOwnedObsRuntime implements OwnedObsRuntime {
   readonly configRoot: string
   private readonly exec: FlatpakExec
   private readonly makeLauncher: (appId: string) => ObsLauncher
-  private readonly configureWebsocket: (configRoot: string) => void
+  private readonly configureOwnedObs: (configRoot: string) => void
 
   constructor(private readonly options: LinuxOwnedObsRuntimeOptions) {
     if (options.manifest.appId !== OWNED_OBS_APP_ID) {
@@ -73,8 +73,8 @@ export class LinuxOwnedObsRuntime implements OwnedObsRuntime {
       const visible = new FlatpakObsLauncher(appId)
       return options.headless ? new HeadlessCageObsLauncher(visible, appId) : visible
     })
-    this.configureWebsocket = options.configureWebsocket ?? ((configRoot) =>
-      enableOwnedObsWebsocketServer(configRoot, undefined, join))
+    this.configureOwnedObs = options.configureOwnedObs ?? ((configRoot) =>
+      prepareOwnedObsConfig(configRoot, undefined, join))
   }
 
   async prepare(): Promise<OwnedObsLaunchSpec> {
@@ -105,7 +105,7 @@ export class LinuxOwnedObsRuntime implements OwnedObsRuntime {
     // instance and leak the first. Clear only the dedicated app id — never personal
     // OBS — before handing back a launcher. Best-effort: a no-op when none is running.
     await this.exec('flatpak', ['kill', manifest.appId]).catch(() => { /* nothing to clean */ })
-    this.configureWebsocket(this.configRoot)
+    this.configureOwnedObs(this.configRoot)
     return {
       launcher: this.makeLauncher(manifest.appId),
       expectedObsVersion: manifest.obsVersion,

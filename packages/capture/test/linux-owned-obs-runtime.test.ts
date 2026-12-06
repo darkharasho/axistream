@@ -58,8 +58,8 @@ describe('LinuxOwnedObsRuntime', () => {
     })
     const launcher = { launch: vi.fn(), stopOwned: vi.fn() }
     const makeLauncher = vi.fn(() => launcher as never)
-    const configureWebsocket = vi.fn()
-    const runtime = new LinuxOwnedObsRuntime({ manifest, bundlePath, exec, makeLauncher, configureWebsocket })
+    const configureOwnedObs = vi.fn()
+    const runtime = new LinuxOwnedObsRuntime({ manifest, bundlePath, exec, makeLauncher, configureOwnedObs })
 
     const spec = await runtime.prepare()
 
@@ -74,16 +74,16 @@ describe('LinuxOwnedObsRuntime', () => {
     // The owned OBS orphan is cleared before the launcher is handed back.
     expect(exec.mock.calls[7]).toEqual(['flatpak', ['kill', manifest.appId]])
     expect(makeLauncher).toHaveBeenCalledWith('link.axi.AxiStream.OBS')
-    expect(configureWebsocket).toHaveBeenCalledOnce()
-    expect(configureWebsocket.mock.calls[0][0]).toMatch(/\.var[/\\]app[/\\]link\.axi\.AxiStream\.OBS[/\\]config$/)
+    expect(configureOwnedObs).toHaveBeenCalledOnce()
+    expect(configureOwnedObs.mock.calls[0][0]).toMatch(/\.var[/\\]app[/\\]link\.axi\.AxiStream\.OBS[/\\]config$/)
     expect(spec).toEqual({ launcher, expectedObsVersion: '32.1.2', engineId: manifest.engineId })
   })
 
   it('does not reinstall an already matching owned runtime', async () => {
     const exec = successfulExec()
-    const configureWebsocket = vi.fn()
+    const configureOwnedObs = vi.fn()
     const runtime = new LinuxOwnedObsRuntime({
-      manifest, bundlePath, exec, makeLauncher: vi.fn(() => ({}) as never), configureWebsocket,
+      manifest, bundlePath, exec, makeLauncher: vi.fn(() => ({}) as never), configureOwnedObs,
     })
 
     await runtime.prepare()
@@ -92,13 +92,13 @@ describe('LinuxOwnedObsRuntime', () => {
     expect(exec.mock.calls).toHaveLength(4)
     expect(exec.mock.calls.some(([, args]) => args[0] === 'install')).toBe(false)
     expect(exec.mock.calls[3]).toEqual(['flatpak', ['kill', manifest.appId]])
-    expect(configureWebsocket).toHaveBeenCalledOnce()
+    expect(configureOwnedObs).toHaveBeenCalledOnce()
   })
 
   it('clears an owned OBS orphan but never targets a non-owned app id', async () => {
     const exec = successfulExec()
     const runtime = new LinuxOwnedObsRuntime({
-      manifest, bundlePath, exec, makeLauncher: vi.fn(() => ({}) as never), configureWebsocket: vi.fn(),
+      manifest, bundlePath, exec, makeLauncher: vi.fn(() => ({}) as never), configureOwnedObs: vi.fn(),
     })
 
     await runtime.prepare()
