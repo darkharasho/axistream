@@ -1,5 +1,12 @@
 # Release Notes
 
+## Version v1.2.2 — December 5, 2026
+
+### Fixes
+
+- On Linux, AxiStream keeps OBS hidden by running it inside `cage`. If cage isn't installed, OBS shows up as a normal window. AxiStream now tells you when that happens and how to fix it: install cage (for example `sudo pacman -S cage`, `sudo apt install cage` or `sudo dnf install cage`) and restart AxiStream.
+- OBS no longer opens its Auto-Configuration Wizard the first time it runs. AxiStream manages OBS's settings itself, so the wizard only invited changes that AxiStream would overwrite.
+
 ## Version v1.2.1 — October 6, 2026
 
 ### Fixes
